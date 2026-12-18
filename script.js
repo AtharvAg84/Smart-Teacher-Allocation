@@ -3,7 +3,7 @@ const E = window.Engine, KEY = 'dpsr_v1', $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 const defState = () => ({ v: 1, data: null, cfg: { maxDaily: 5, maxConsec: 2, pref: true }, date: today(), days: {} });
-const UI = { view: 'dash', q: '', sf: '', rep: false, fa: '', fc: '', fp: '', fs: '', open: {}, tab: 'IX', timetableView: 'weekly', pending: null };
+const UI = { view: 'dash', q: '', sf: '', rep: false, fa: '', fc: '', fp: '', fs: '', allocOpen: '', tab: 'IX', timetableView: 'weekly', pending: null };
 let savedStateWarning = '', defaultLoadError = '';
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const validCell = cell => cell === null || (isObject(cell) && typeof cell.raw === 'string' && Array.isArray(cell.cls) && cell.cls.every(c => typeof c === 'string'));
@@ -217,14 +217,11 @@ const A = {
     const r = E.check(current, t, ds.k);
     if (!r.ok) { toast('Not eligible: ' + r.why.join('; '), 'e'); return render(); }
     if (!setAssign(ds.k, ds.s, 'assign')) return render();
-    UI.open['slot:' + ds.k] = false; toast(`${ds.s} assigned to ${ds.k.replace('|', ' period ')}.`, 'g'); render();
+    UI.allocOpen = ''; toast(`${ds.s} assigned to ${ds.k.replace('|', ' period ')}.`, 'g'); render();
   },
-  remove: ds => { if (confirm('Remove this substitute assignment?')) { if (setAssign(ds.k, null, 'remove')) UI.open['slot:' + ds.k] = true; render(); } },
-  toggleSlot: ds => { const key = 'slot:' + ds.k; UI.open[key] = !UI.open[key]; render(); },
-  showSlot: ds => {
-    UI.view = 'alloc'; UI.fa = ''; UI.fc = ''; UI.fp = ''; UI.fs = '';
-    UI.open['teacher:' + ds.t] = true; UI.open['slot:' + ds.k] = true; render();
-  },
+  remove: ds => { if (setAssign(ds.k, null, 'remove')) { UI.allocOpen = ''; render(); } },
+  allocToggle: ds => { UI.allocOpen = UI.allocOpen === ds.k ? '' : ds.k; render(); },
+  allocClose: () => { UI.allocOpen = ''; render(); },
   undo,
   tab: ds => { UI.tab = ds.g; render(); },
   viewMode: ds => { UI.timetableView = ds.m; render(); },
@@ -277,16 +274,20 @@ const A = {
   },
   closeDlg: () => $('#dlg').close()
 };
-document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (el && A[el.dataset.a] && el.tagName !== 'INPUT') A[el.dataset.a](el.dataset, el); });
-document.addEventListener('change', e => { const el = e.target; if (el.tagName === 'INPUT' && el.dataset.a === 'tog') A.tog(el.dataset, el); });
-document.addEventListener('toggle', e => {
-  const k = e.target.dataset && e.target.dataset.k;
-  if (k && UI.open[k] !== e.target.open) {
-    UI.open[k] = e.target.open;
-    if (k.startsWith('teacher:')) render();
+document.addEventListener('click', e => {
+  const popover = e.target.closest('.period-popover');
+  const toggle = e.target.closest('[data-a="allocToggle"]');
+  if (UI.allocOpen && !popover && !(toggle && toggle.dataset.k === UI.allocOpen)) {
+    UI.allocOpen = '';
+    const openPopover = document.querySelector('.period-popover');
+    const openCell = document.querySelector('.period-cell.period-open');
+    if (openPopover) openPopover.remove();
+    if (openCell) openCell.classList.remove('period-open');
   }
-}, true);
-
+  const el = e.target.closest('[data-a]');
+  if (el && A[el.dataset.a] && el.tagName !== 'INPUT') A[el.dataset.a](el.dataset, el);
+});
+document.addEventListener('change', e => { const el = e.target; if (el.tagName === 'INPUT' && el.dataset.a === 'tog') A.tog(el.dataset, el); });
 /* ---- import ---- */
 function showImportError(message) {
   $('#dlg').innerHTML = `<h3>Import failed</h3><div class="warn">${esc(message)}</div><p>The current timetable has not been changed.</p><button class="btn alt" data-a="closeDlg">Close</button>`;
@@ -340,15 +341,13 @@ $('#date').addEventListener('change', e => {
   const previous = S.date;
   S.date = e.target.value;
   if (!save()) S.date = previous;
-  UI.rep = false; UI.open = {}; render();
+  UI.rep = false; UI.allocOpen = ''; render();
 });
 
 /* ---- views ---- */
 const NAV = [['dash', 'Dashboard'], ['abs', 'Teacher Absence Management'], ['alloc', 'Substitute Allocation'], ['fin', 'Finalized Timetables'], ['set', 'Settings']];
 const filtered = () => S.data.teachers.filter(t => (!UI.q || t.id.toLowerCase().includes(UI.q.toLowerCase())) && (!UI.sf || t.subject === UI.sf));
 const slotSt = s => s.allocationStatus;
-const stBadge = st => `<span class="badge ${st === 'Assigned' || st === 'Changed' ? 'ok' : 'pen'}">${st}</span>`;
-
 function render() {
   $('#date').value = S.date;
   const dn = dayName();
@@ -403,57 +402,83 @@ document.addEventListener('change', e => { if (e.target.id === 'sf') { UI.sf = e
 
 function vAlloc() {
   const c = ctx(), all = slotList();
+  const assigned = all.filter(s => ['Assigned', 'Changed'].includes(slotSt(s)));
   const matches = s => (!UI.fc || s.cell.cls.includes(UI.fc)) && (!UI.fp || s.p == UI.fp) &&
     (!UI.fs || (UI.fs === 'Pending' ? ['Pending', 'Unassigned'].includes(slotSt(s))
       : UI.fs === 'Completed' ? ['Assigned', 'Changed'].includes(slotSt(s)) : slotSt(s) === UI.fs));
-  const visible = all.filter(s => (!UI.fa || s.absentTeacher === UI.fa) && matches(s));
   const sel = (f, opts, lbl) => `<select data-f="${f}"><option value="">${lbl}</option>${opts.map(o => `<option ${String(o) === UI[f] ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
-  let h = `<h2>Substitute Allocation</h2><div class="card"><div class="row">${sel('fa', D().absent, 'All absent teachers')}${sel('fc', E.classes(c.teachers), 'All classes')}${sel('fp', E.P, 'All periods')}${sel('fs', ['Pending', 'Completed', 'Assigned', 'Changed', 'Unassigned'], 'All statuses')}
-  <button class="btn alt" data-a="undo">↶ Undo last</button></div><small class="m">${all.filter(s => !['Assigned', 'Changed'].includes(s.allocationStatus)).length} pending of ${all.length} slots. Recommendations are recalculated from current assignments.</small></div>`;
-  if (all.length) {
-    h += `<div class="card"><b>Affected-slot overview</b> <small class="m">${visible.length} of ${all.length} slot(s) match the filters</small>
-      <div class="tw allocation-overview"><table><thead><tr><th>Absent Teacher</th><th>Subject</th><th>Day</th><th>Period</th><th>Class</th><th>Assigned Substitute</th><th>Allocation Status</th><th>Action</th></tr></thead><tbody>
-      ${visible.map(s => `<tr><td>${esc(s.absentTeacher)}</td><td>${esc(s.subject)}</td><td>${esc(s.weekday)}</td><td>${s.period}</td><td>${esc(s.class)}</td>
-        <td>${esc(s.substitute || (s.invalidSubstitute ? `Invalid: ${s.invalidSubstitute}` : '—'))}</td><td>${stBadge(slotSt(s))}</td>
-        <td><button class="btn alt sm" data-a="showSlot" data-k="${esc(s.key)}" data-t="${esc(s.absentTeacher)}">${D().assign[s.key] ? 'View assignment' : 'Allocate'}</button></td></tr>`).join('') || '<tr><td colspan="8">No affected slots match these filters.</td></tr>'}
-      </tbody></table></div></div>`;
-  }
-  if (!all.length) h += '<div class="card">No affected periods. Mark absent teachers first.</div>';
-  else {
-    const groups = (UI.fa ? [UI.fa] : D().absent).map(id => {
-      const teacher = E.byId(c, id), teacherSlots = all.filter(s => s.absentTeacher === id);
-      const visibleSlots = teacherSlots.filter(matches);
-      return { id, teacher, teacherSlots, visibleSlots };
-    }).filter(g => g.teacher && (!UI.fc && !UI.fp && !UI.fs || g.visibleSlots.length));
-    if (!groups.length) h += '<div class="card">No affected slots match these filters.</div>';
-    h += `<div class="teacher-groups">${groups.map(g => {
-      const complete = g.teacherSlots.filter(s => ['Assigned', 'Changed'].includes(s.allocationStatus)).length;
-      const pending = g.teacherSlots.length - complete;
-      const status = !g.teacherSlots.length ? 'No affected periods' : !pending ? 'Fully Allocated' : complete ? 'Partially Allocated' : 'Pending';
-      const groupKey = 'teacher:' + g.id, expanded = UI.open[groupKey] === true;
-      const rows = expanded ? g.visibleSlots.map(s => {
-        const cd = E.candidates(c, s.key, S.cfg.pref), assignment = D().assign[s.key], slotKey = 'slot:' + s.key;
-        const slotExpanded = UI.open[slotKey] === true;
-        const availability = cd.ok.length ? 'Eligible Candidates Available' : 'No Eligible Candidate';
-        const rowStatus = assignment ? slotSt(s) : (slotSt(s) === 'Unassigned' ? 'Unassigned' : 'Pending');
-        const availabilityBadge = `<span class="badge ${cd.ok.length ? 'info' : 'pen'}">${availability}</span>`;
-        return `<tr><td>P${s.period}</td><td>${esc(s.class)}${s.classes.length ? '' : '<div class="m">Class label needs review</div>'}</td>
-          <td>${stBadge(rowStatus)}${assignment ? `<div class="m">Substitute: ${esc(assignment.sub)}</div>` : availabilityBadge}</td>
-          <td>${cd.ok.length}</td><td><button class="btn alt sm" data-a="toggleSlot" data-k="${esc(s.key)}">${slotExpanded ? 'Hide' : assignment ? 'View Assignment' : 'View Substitutes'}</button></td></tr>
-          ${slotExpanded ? `<tr class="recommendation-row"><td colspan="5">${renderSlotRecommendations(s, c, cd)}</td></tr>` : ''}`;
-      }).join('') : '';
-      return `<details class="teacher-group" data-k="${esc(groupKey)}" ${expanded ? 'open' : ''}><summary>
-        <span><b>Absent Teacher: ${esc(g.id)}</b><small>${esc(g.teacher.subject)} · ${g.teacherSlots.length} affected period${g.teacherSlots.length === 1 ? '' : 's'}</small></span>
-        <span class="teacher-counts"><b>${complete} completed</b><b>${pending} pending</b></span>
-        <span class="badge ${status === 'Fully Allocated' ? 'ok' : status === 'Partially Allocated' ? 'info' : 'pen'}">${status}</span>
-      </summary>${expanded ? `<div class="teacher-group-body"><p><b>${esc(g.id)} – Affected Timetable</b> · ${esc(S.date)} · ${esc(c.day || 'Non-working day')}</p>
-        ${g.visibleSlots.length ? `<div class="tw"><table class="allocation-table"><thead><tr><th>Period</th><th>Class</th><th>Status</th><th>Suggested Teachers</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table></div>`
-          : '<p class="m">No affected periods match these filters.</p>'}
-      </div>` : ''}</details>`;
-    }).join('')}</div>`;
+  const slotsByKey = new Map(all.map(s => [s.key, s]));
+  const teacherIds = UI.fa ? [UI.fa] : D().absent;
+  const matchedCount = all.filter(s => (!UI.fa || s.absentTeacher === UI.fa) && matches(s)).length;
+  let h = `<h2>Substitute Allocation</h2>
+    <p class="allocation-date">Selected date: <b>${esc(S.date)}</b> · <b>${esc(c.day || 'Non-working day')}</b></p>
+    <div class="allocation-summary">
+      <div class="stat"><b>${D().absent.length}</b><span>Absent teachers</span></div>
+      <div class="stat"><b>${all.length}</b><span>Affected periods</span></div>
+      <div class="stat"><b>${assigned.length}</b><span>Allocated periods</span></div>
+      <div class="stat"><b>${all.length - assigned.length}</b><span>Pending periods</span></div>
+    </div>
+    <div class="card allocation-filter-card"><div class="row allocation-filters">
+      ${sel('fa', D().absent, 'All absent teachers')}${sel('fc', E.classes(c.teachers), 'All classes')}${sel('fp', E.P, 'All periods')}
+      ${sel('fs', ['Pending', 'Completed', 'Assigned', 'Changed', 'Unassigned'], 'All statuses')}
+      <button class="btn alt" data-a="undo">↶ Undo last</button>
+    </div><small class="m">Showing ${matchedCount} of ${all.length} affected period(s). Filters focus the timetable; all eight periods remain visible.</small></div>`;
+  if (!teacherIds.length) {
+    h += '<div class="card empty-allocation">No absent teachers selected. Mark teachers absent to load their timetables here.</div>';
+  } else {
+    h += '<div class="allocation-teacher-list">';
+    h += teacherIds.map(id => {
+      const teacher = E.byId(c, id);
+      if (!teacher) return '';
+      const teacherSlots = all.filter(s => s.absentTeacher === id);
+      const complete = teacherSlots.filter(s => ['Assigned', 'Changed'].includes(s.allocationStatus)).length;
+      const index = D().absent.indexOf(id) + 1;
+      const cells = E.P.map(p => {
+        const original = c.day ? E.lookup(teacher, c.day, p) : null;
+        if (!c.day) return `<td class="period-cell period-no-school"><span>No school</span></td>`;
+        if (!original) {
+          const dim = (UI.fp && Number(UI.fp) !== p) || UI.fs ? ' filter-dim' : '';
+          return `<td class="period-cell period-free${dim}"><span class="period-free-label">FREE</span></td>`;
+        }
+        const key = `${id}|${p}`, slot = slotsByKey.get(key);
+        if (!slot) return `<td class="period-cell period-needs-review"><b>${esc(original.raw)}</b><small>Allocation needs review</small></td>`;
+        const filteredOut = !matches(slot), dim = filteredOut ? ' filter-dim' : '';
+        const active = ['Assigned', 'Changed'].includes(slot.allocationStatus) && slot.substitute;
+        const isOpen = UI.allocOpen === key;
+        if (active) {
+          return `<td class="period-cell period-allocated${dim}${isOpen ? ' period-open' : ''}" data-allocation-cell="${esc(key)}">
+            <b class="period-class">${esc(original.raw)}</b><strong class="period-substitute">${esc(slot.substitute)}</strong>
+            <span class="period-status">ALLOCATED</span>
+            <div class="period-actions"><button class="btn alt sm" data-a="allocToggle" data-k="${esc(key)}">CHANGE</button>
+              <button class="btn red sm" data-a="remove" data-k="${esc(key)}">REMOVE</button></div>
+            ${isOpen ? renderAllocationPopover(slot, c) : ''}
+          </td>`;
+        }
+        return `<td class="period-cell period-needs${dim}${isOpen ? ' period-open' : ''}" data-allocation-cell="${esc(key)}">
+          <b class="period-class">${esc(original.raw)}</b><span class="period-status">${slot.invalidSubstitute ? `Saved ${esc(slot.invalidSubstitute)} · needs review` : 'SUBSTITUTE NEEDED'}</span>
+          <button class="btn period-allocate" data-a="allocToggle" data-k="${esc(key)}" aria-label="Allocate substitute for ${esc(id)} period ${p}, class ${esc(original.raw)}">${slot.invalidSubstitute ? 'REASSIGN' : 'ALLOCATE'}</button>
+          ${slot.invalidSubstitute ? `<button class="btn red sm" data-a="remove" data-k="${esc(key)}">REMOVE INVALID</button>` : ''}
+          ${isOpen ? renderAllocationPopover(slot, c) : ''}
+        </td>`;
+      }).join('');
+      return `<section class="card allocation-teacher-card">
+        <div class="allocation-teacher-heading">
+          <div><p class="allocation-kicker">ABSENT TEACHER ${index}</p><h3>${esc(id)}</h3><span class="allocation-subject">${esc(teacher.subject)}</span></div>
+          <span class="badge ${complete === teacherSlots.length && teacherSlots.length ? 'ok' : 'pen'}">${complete} / ${teacherSlots.length} allocated</span>
+        </div>
+        <div class="allocation-timetable-scroll" role="region" aria-label="${esc(id)} ${esc(c.day || 'weekend')} timetable" tabindex="0">
+          <table class="allocation-timetable"><thead><tr><th>Teacher</th>${E.P.map(p => `<th>P${p}</th>`).join('')}</tr></thead>
+            <tbody><tr><th class="allocation-teacher-cell"><b>${esc(id)}</b><small>${esc(teacher.subject)}</small></th>${cells}</tr></tbody>
+          </table>
+        </div>
+        ${c.day && !teacherSlots.length ? '<small class="m allocation-note">No occupied periods on this day.</small>' : ''}
+        ${!c.day ? '<small class="m allocation-note">No weekday timetable is available for the selected date.</small>' : ''}
+      </section>`;
+    }).join('');
+    h += '</div>';
   }
   const hist = D().hist.slice(-15).reverse();
-  h += `<div class="card"><b>Assignment history</b> <small class="m">(latest 15)</small>${hist.map(x => {
+  h += `<div class="card allocation-history"><b>Assignment history</b> <small class="m">(latest 15)</small>${hist.map(x => {
     const meta = x.class ? x : slotMetadata(x.key);
     const absentTeacher = x.absentTeacher || x.key.split('|')[0], period = x.period || x.key.split('|')[1];
     const before = x.previousSub !== undefined ? x.previousSub : x.prev.sub, after = x.nextSub !== undefined ? x.nextSub : x.next;
@@ -462,19 +487,24 @@ function vAlloc() {
   return h;
 }
 
-function renderSlotRecommendations(s, c, cd) {
-  const assignment = D().assign[s.key];
-  return `<div class="slot-recommendations"><p><b>${esc(s.absentTeacher)} · ${esc(s.subject)}</b> · ${esc(s.date)} · ${esc(s.weekday)} P${s.period} · ${esc(s.class)}</p>
-    ${s.classes.length ? '' : '<div class="warn">The workbook class label could not be normalized. Verify it before finalizing.</div>'}
-    ${assignment ? `<p class="current-assignment"><span class="badge ${['Assigned', 'Changed'].includes(s.allocationStatus) ? 'ok' : 'pen'}">${['Assigned', 'Changed'].includes(s.allocationStatus) ? 'Assigned' : 'Invalid / pending'}: ${esc(assignment.sub)}</span> <button class="btn red sm" data-a="remove" data-k="${esc(s.key)}">Remove assignment</button></p>` : ''}
-    <b>Eligible teachers (${cd.ok.length})</b>
-    <div class="tw"><table><thead><tr><th>Teacher</th><th>Subject</th><th>Existing periods</th><th>Remaining capacity</th><th>Free periods</th><th>Consecutive periods</th><th></th></tr></thead><tbody>
-      ${cd.ok.map(x => {
-        const current = assignment && assignment.sub === x.t.id, load = x.r.load + (current ? 1 : 0);
-        return `<tr><td><b>${esc(x.t.id)}</b>${cd.sameSubject(x) === 0 ? ' <span class="badge">same subject</span>' : ''}</td><td>${esc(x.t.subject)}</td><td>${load}</td><td>${Math.max(0, S.cfg.maxDaily - load)}</td><td>${x.r.free.join(', ') || '—'}</td><td>${x.r.run}/${S.cfg.maxConsec} after assignment</td><td>${current ? '<span class="badge ok">Current</span>' : `<button class="btn sm" data-a="assign" data-k="${esc(s.key)}" data-s="${esc(x.t.id)}">ASSIGN THIS TEACHER</button>`}</td></tr>`;
-      }).join('') || '<tr><td colspan="7">No eligible teacher. Review the limits or class label.</td></tr>'}
-    </tbody></table></div>
-    <details class="rejected-candidates"><summary>Not eligible (${cd.no.length})</summary><div class="tw"><table><thead><tr><th>Teacher</th><th>Reason</th></tr></thead><tbody>${cd.no.map(x => `<tr><td>${esc(x.t.id)}</td><td>${esc(x.r.why.join('; '))}</td></tr>`).join('')}</tbody></table></div></details>
+function renderAllocationPopover(s, c) {
+  const cd = E.candidates(c, s.key, S.cfg.pref), assignment = D().assign[s.key];
+  const options = cd.ok.map(x => {
+    const current = assignment && assignment.sub === x.t.id;
+    const occupied = x.r.load + (current ? 1 : 0);
+    const subjectTag = cd.sameSubject(x) === 0 ? '<span class="badge info">Same subject</span>' : '';
+    return `<button class="substitute-option${current ? ' is-current' : ''}" data-a="assign" data-k="${esc(s.key)}" data-s="${esc(x.t.id)}" ${current ? 'disabled aria-current="true"' : ''}>
+      <span class="substitute-option-main"><b>${esc(x.t.id)}</b><span>${esc(x.t.subject)}</span>${subjectTag}</span>
+      <span class="substitute-option-meta">${occupied} occupied now · ${x.r.load + 1} after assignment</span>
+      <span class="badge ${current ? 'ok' : 'info'}">${current ? 'Current' : 'Eligible'}</span>
+    </button>`;
+  }).join('');
+  return `<div class="period-popover" role="dialog" aria-label="Eligible substitutes for ${esc(s.absentTeacher)} period ${s.period}">
+    <div class="period-popover-heading"><div><b>Choose a substitute</b><small>${esc(s.absentTeacher)} · ${esc(s.class)} · P${s.period}</small></div>
+      <button class="popover-close" data-a="allocClose" aria-label="Close recommendations">×</button></div>
+    ${s.classes.length ? '' : '<div class="warn">This class label needs review before finalization.</div>'}
+    ${assignment && slotSt(s).indexOf('Unassigned') === 0 ? `<div class="allocation-invalid-note">Saved substitute ${esc(assignment.sub)} is no longer eligible. Choose a valid replacement or remove it.</div>` : ''}
+    <div class="substitute-options">${options || '<div class="no-substitutes">No eligible teacher available for this period.</div>'}</div>
   </div>`;
 }
 

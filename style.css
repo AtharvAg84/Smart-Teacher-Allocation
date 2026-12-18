@@ -164,6 +164,64 @@ details.slot[open] > summary { border-bottom: 1px solid var(--bd); }
 .allocation-table { min-width: 650px; }
 .allocation-overview { max-height: 300px; overflow-y: auto; }
 .allocation-overview table { min-width: 980px; }
+.allocation-date { margin: -5px 0 14px; color: var(--mut); }
+.allocation-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.allocation-summary .stat { padding: 12px 14px; }
+.allocation-summary .stat b { font-size: 25px; }
+.allocation-filter-card { padding-bottom: 12px; }
+.allocation-filters { margin-bottom: 5px; }
+.allocation-filters select { min-width: 145px; }
+.allocation-teacher-list { display: grid; gap: 14px; }
+.allocation-teacher-card { min-width: 0; margin-bottom: 0; padding: 14px; }
+.allocation-teacher-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.allocation-teacher-heading h3 { display: inline-block; margin: 0 8px 0 0; color: var(--navy); font-size: 21px; }
+.allocation-kicker { display: inline; margin: 0 7px 0 0; color: var(--mut); font-size: 11px; font-weight: 700; letter-spacing: .07em; }
+.allocation-subject { color: var(--mut); font-weight: 600; }
+.allocation-timetable-scroll { overflow-x: auto; overscroll-behavior-x: contain; border-radius: 9px; }
+.allocation-timetable { width: 100%; min-width: 1100px; table-layout: auto; }
+.allocation-timetable thead th { position: sticky; top: 0; z-index: 1; text-align: center; white-space: nowrap; }
+.allocation-timetable thead th:first-child { width: 145px; min-width: 145px; text-align: left; }
+.allocation-timetable thead th:not(:first-child) { min-width: 118px; }
+.allocation-teacher-cell { width: 145px; min-width: 145px; background: #f8fbff; }
+.allocation-teacher-cell b, .allocation-teacher-cell small { display: block; }
+.allocation-teacher-cell b { color: var(--navy); font-size: 17px; }
+.allocation-teacher-cell small { margin-top: 3px; color: var(--mut); font-weight: 500; }
+.period-cell { min-width: 118px; padding: 10px 8px; vertical-align: top; }
+.period-cell > * { display: block; }
+.period-cell .period-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.period-free { color: #64748b; text-align: center; background: #f1f5f9; }
+.period-free-label { display: inline-block; margin-top: 12px; font-size: 12px; font-weight: 700; letter-spacing: .06em; }
+.period-needs { background: #fff1e8; border-color: #fed7aa; }
+.period-allocated { background: #eaf8ef; border-color: #bbf7d0; }
+.period-no-school { color: var(--mut); text-align: center; background: #f1f5f9; }
+.period-needs-review { color: var(--pen); background: var(--penbg); }
+.period-class { color: var(--tx); font-size: 13px; overflow-wrap: anywhere; }
+.period-substitute { margin-top: 2px; color: var(--ok); font-size: 18px; }
+.period-status { margin-top: 3px; color: var(--mut); font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+.period-allocated .period-status { color: var(--ok); }
+.period-allocate { width: 100%; margin-top: 9px; padding: 7px 8px; color: #9a3412; background: #ffedd5; border-color: #fed7aa; }
+.period-allocate:hover { background: #fed7aa; }
+.period-open { outline: 2px solid #60a5fa; outline-offset: -2px; }
+.filter-dim { opacity: .38; }
+.period-popover { width: 310px; max-width: calc(100vw - 48px); max-height: 310px; margin-top: 9px; padding: 10px; overflow-y: auto; color: var(--tx); background: #fff; border: 1px solid #bfdbfe; border-radius: 10px; box-shadow: 0 8px 24px #1e3a5f20; }
+.period-popover-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+.period-popover-heading b, .period-popover-heading small { display: block; }
+.period-popover-heading small { margin-top: 2px; color: var(--mut); }
+.popover-close { width: 28px; height: 28px; padding: 0; color: var(--mut); background: #f1f5f9; border: 0; border-radius: 7px; cursor: pointer; font-size: 20px; line-height: 1; }
+.substitute-options { display: grid; gap: 6px; }
+.substitute-option { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; width: 100%; padding: 8px; color: var(--tx); text-align: left; background: #fff; border: 1px solid var(--bd); border-radius: 8px; cursor: pointer; font: inherit; }
+.substitute-option:hover:not(:disabled) { background: #eff6ff; border-color: #93c5fd; }
+.substitute-option:disabled { cursor: default; opacity: .78; }
+.substitute-option-main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; }
+.substitute-option-main b { color: var(--navy); font-size: 15px; }
+.substitute-option-main > span:not(.badge) { color: var(--mut); font-size: 12px; }
+.substitute-option-meta { grid-column: 1; color: var(--mut); font-size: 11px; }
+.substitute-option > .badge { grid-column: 2; grid-row: 1 / span 2; }
+.no-substitutes, .allocation-invalid-note { padding: 9px; color: var(--pen); background: var(--penbg); border-radius: 8px; font-size: 12px; }
+.allocation-note { display: block; margin-top: 8px; }
+.allocation-history > div { padding: 4px 0; border-bottom: 1px solid #eef2f7; }
+.allocation-history > div:last-child { border-bottom: 0; }
+.empty-allocation { color: var(--mut); }
 .recommendation-row td { padding: 12px; background: #f8fbff; }
 .slot-recommendations .tw table { min-width: 820px; }
 .current-assignment { display: flex; align-items: center; gap: 8px; }
@@ -238,6 +296,10 @@ dialog::backdrop { background: #10274666; }
   #view { padding: 12px; }
   .admin { display: none; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .allocation-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .allocation-summary .stat b { font-size: 22px; }
+  .allocation-filters select { flex: 1 1 140px; min-width: 0; }
+  .allocation-teacher-card { padding: 11px; }
   .teacher-groups { grid-template-columns: 1fr; }
   .teacher-group[open] { grid-column: auto; }
   .teacher-group > summary { align-items: flex-start; }
