@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DPS Ranipur – Smart Timetable &amp; Substitute Management System</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside id="side">
+  <div class="brand"><b>DPS Ranipur</b><small>Timetable &amp; Substitute System</small></div>
+  <nav id="nav" aria-label="Main navigation"></nav>
+</aside>
+<main>
+  <header id="top">
+    <button id="menu" data-a="menu" aria-label="Menu">☰</button>
+    <div class="dt"><label>Working date <input type="date" id="date"></label><span id="wd" class="badge"></span></div>
+    <div class="sp"></div>
+    <button class="btn" data-a="pick">⬆ Import timetable</button>
+    <span class="admin">Administrator</span>
+    <input type="file" id="fi" accept=".xlsx,.xls" hidden>
+  </header>
+  <section id="view" aria-live="polite"></section>
+</main>
+<dialog id="dlg" aria-label="Timetable import"></dialog>
+<div id="ld" role="status" aria-live="polite" hidden><div class="spin" aria-hidden="true"></div><p>Processing Excel…</p></div>
+<div id="toast" aria-live="polite"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="engine.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
