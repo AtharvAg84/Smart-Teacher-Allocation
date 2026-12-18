@@ -354,6 +354,7 @@ function render() {
   $('#wd').className = 'badge' + (dn ? '' : ' bad'); $('#wd').textContent = dn || 'Non-working day';
   $('#nav').innerHTML = NAV.map(([v, l]) => `<button class="${UI.view === v ? 'on' : ''}" data-a="nav" data-v="${v}">${l}</button>`).join('');
   const v = $('#view');
+  v.dataset.view = UI.view;
   const savedNotice = savedStateWarning ? `<div class="warn">${esc(savedStateWarning)}</div>` : '';
   if (!S.data) { v.innerHTML = `${savedNotice}<div class="card"><h2>No timetable loaded</h2>${defaultLoadError ? `<p class="warn">${esc(defaultLoadError)}</p>` : ''}<p>Import the school timetable Excel file (Table 1 layout) to begin.</p><button class="btn" data-a="pick">Import timetable</button></div>`; return; }
   const wk = dn ? '' : '<div class="warn">The selected date is a weekend. No timetable is loaded for it; choose Monday–Friday.</div>';
@@ -643,7 +644,7 @@ function exportXlsx() {
 (async function () {
   if (!S.data) {
     try {
-      const r = await fetch('Time_Table_SW.xlsx');
+      const r = await fetch('data/Time_Table_SW.xlsx');
       if (!r.ok) throw new Error(`Bundled workbook request failed (${r.status}).`);
       await importBuffer(await r.arrayBuffer(), false);
     } catch (e) {

@@ -1,68 +1,106 @@
-# DPS Ranipur – Smart Timetable & Substitute Management System
+# DPS Ranipur
+## Smart Timetable & Substitute Management System
 
-A static, browser-only school timetable application built with HTML5, CSS3 and vanilla JavaScript. Excel workbook reading and export use the permitted SheetJS library. There is no application backend or server-side data processing.
+A light-themed, browser-based timetable and substitute management app for DPS Ranipur. It reads the school timetable from Excel and manages teacher absences, substitute allocations, and finalized class timetables.
 
-## Project files
+> **Static website:** built with HTML, CSS, and vanilla JavaScript. Excel import and export use SheetJS in the browser. There is no application backend or server-side data processing.
 
-- `index.html` – page structure and browser library references.
-- `style.css` – responsive, light-theme dashboard styles.
-- `engine.js` – workbook parsing, class normalization, validation and timetable/allocation rules; independent of the DOM.
-- `script.js` – interface, browser storage, import preview and Excel export.
-- `Time_Table_SW.xlsx` – bundled default timetable loaded on first visit when no valid timetable is saved.
-- `Time Table SW.xlsx` – identical copy of the supplied workbook.
+## Contents
 
-The bundled workbook contains the `Table 1` worksheet. The importer prefers that sheet and also validates its weekday and period headers before accepting its rows.
+- [Features](#features)
+- [Project structure](#project-structure)
+- [Run locally](#run-locally)
+- [Deploy to GitHub Pages](#deploy-to-github-pages)
+- [Using the application](#using-the-application)
+- [Workbook and data](#workbook-and-data)
+- [Browser storage and privacy](#browser-storage-and-privacy)
+- [Known limitations](#known-limitations)
 
-## Run and deploy
+## Features
 
-To run locally, serve the repository root with any static HTTP server, for example:
+- **Excel timetable import:** load the bundled workbook or preview and validate a replacement workbook before importing it.
+- **Teacher absence management:** select absent teachers and review their occupied periods.
+- **Substitute allocation:** view each absent teacher's P1–P8 timetable, see eligible substitutes for a specific period, and assign, change, remove, or undo allocations.
+- **Allocation safeguards:** candidates are checked against availability, absence status, daily teaching limits, consecutive-period limits, and current assignments.
+- **Finalized class timetables:** review daily or weekly schedules for Classes IX–XII and manage class finalization.
+- **Excel export:** download class timetables and a selected-date substitution summary.
+- **Light, color-coded interface:** page and allocation statuses use distinct, readable colors.
+
+## Project structure
 
 ```text
+.
+├── index.html                 # App entry point
+├── README.md
+├── css/
+│   └── style.css              # Light theme and responsive layout
+├── js/
+│   ├── engine.js              # Workbook parsing and allocation rules
+│   └── script.js              # UI, import/export, and browser storage
+└── data/
+    └── Time_Table_SW.xlsx     # Bundled default timetable
+```
+
+## Run locally
+
+Serve the project root using any static HTTP server. For example:
+
+```bash
 python -m http.server 8000
 ```
 
-Then open `http://localhost:8000/`. The app uses relative paths and has no application backend or server-side runtime. Opening `index.html` directly from disk may block automatic fetching of the bundled workbook; in that case, use **Import timetable** to select a workbook manually.
+Open [http://localhost:8000](http://localhost:8000) in a browser. The server only serves static files; the application runs in the browser.
 
-For GitHub Pages, push these files and the workbook to the repository root, then open **Settings → Pages**, choose **Deploy from a branch**, select the `main` branch and `/ (root)`, and save. Wait for the Pages deployment to finish, then open the published URL. No deployment has been performed from this local workspace. The SheetJS CDN reference requires an internet connection.
+Opening `index.html` directly from disk may prevent the browser from fetching the default workbook. Use a local static server or choose **Import timetable** to select an Excel file manually.
 
-## Configuration and data management
+## Deploy to GitHub Pages
 
-In **Settings**, configure the maximum daily teaching periods and maximum consecutive periods as whole numbers from 1 to 8. Defaults are 5 and 2. Changes are saved and immediately applied to recommendations. Existing allocations are rechecked; any allocation that violates the new rules remains in history, is shown as pending, and is listed as a conflict rather than silently removed. The same-subject preference only changes recommendation ranking; it does not exclude other eligible teachers.
+1. Push the project folders and files to the repository.
+2. In GitHub, open **Settings → Pages**.
+3. Under **Build and deployment**, choose **Deploy from a branch**.
+4. Select the `main` branch and the repository root (`/`), then save.
+5. Wait for deployment and open the published URL.
 
-Settings also lists imported teachers and workbook validation warnings. **Reset [date] allocations** clears only absences, allocations, assignment history and finalization records for the selected date. It preserves the imported timetable and application settings. **Clear all saved data** is a separate, confirmation-protected action that removes the timetable, settings and all date records from this browser.
+The app uses relative paths and is structured for static hosting. SheetJS is loaded from a CDN, so Excel import and export require an internet connection. This workspace has not been deployed to GitHub Pages.
 
-## Export
+## Using the application
 
-Use **Export finalized timetables to Excel** in Finalized Timetables or Settings. The downloaded workbook contains **Class IX**, **Class X**, **Class XI**, **Class XII**, and **Substitution Summary** worksheets. Grade sheets use the imported class schedules and include Monday–Friday, Periods 1–8, the selected date/weekday, and each class's current finalization status. The summary contains Date, Day, Absent Teacher, Subject, Class, Period, Assigned Substitute and Allocation Status. It is generated from current records each time and can also serve as a selected-day allocation backup.
+1. **Choose a working date.** Timetable days are Monday through Friday.
+2. **Mark absences.** Search or filter teachers, then select those who are absent.
+3. **Allocate substitutes.** Open a period's recommendations and select an eligible teacher. Recommendations refresh after allocations.
+4. **Review class timetables.** Inspect daily or weekly views and finalize classes when ready.
+5. **Export when needed.** Download finalized timetables and the selected-date substitution summary.
 
-The bundled SheetJS Community Edition does not write Excel cell-fill styles. To make coverage visible in the exported workbook, substituted and pending cells include green-square and orange-square status markers plus explicit text labels; regular and free cells are labeled as such. Workbook widths, headers and status text remain readable without relying on color alone.
+The allocation settings default to a maximum of **5 occupied periods per day** and **2 consecutive occupied periods**. Same-subject preference affects recommendation ranking but does not exclude other eligible teachers.
 
-## Import and data
+## Workbook and data
 
-The Dashboard reports totals from the currently imported timetable: teachers, subjects, classes and occupied timetable cells. Class totals include normalized class labels from both timetable allocations and CT assignments. Use **Settings → Import / replace timetable** (or the top import button) to load another `.xlsx` or `.xls` workbook. Review the parsed teacher rows, CT assignments, weekdays, all eight periods and any validation warnings before confirming the replacement.
+The bundled workbook is `data/Time_Table_SW.xlsx`. It contains the **Table 1** worksheet, titled **TEACHERS TIME TABLE SENIOR WING JULY 2026**. The importer reads teacher initials, subjects, class-teacher assignments, and weekday period allocations from the workbook. It validates ambiguous or malformed entries for review rather than guessing missing information.
 
-Teacher initials, subject, CT assignment, original cell text and normalized class matches remain separate in the parsed data. An unrecognized or ambiguous value is reported for review; the importer does not guess the missing information.
+Use the top **Import timetable** button or **Settings → Import / replace timetable** to load an `.xlsx` or `.xls` file. Review the parsed teachers and validation warnings before confirming a replacement. Replacing the timetable clears saved absences and allocations.
 
-Imported timetable data, settings and date-specific records are stored in `localStorage`. This storage is specific to the browser and site origin: it does not sync to another browser or computer. Invalid saved data is discarded, after which the bundled default workbook is loaded when available.
+The exported workbook includes:
 
-## Absences and substitute allocation
+| Worksheet | Contents |
+| --- | --- |
+| Class IX | Class IX schedules |
+| Class X | Class X schedules |
+| Class XI | Class XI schedules |
+| Class XII | Class XII schedules |
+| Substitution Summary | Date, day, absent teacher, subject, class, period, substitute, and allocation status |
 
-The working date defaults to the current date in `Asia/Kolkata`. Absence selections and allocations are stored by date, and Saturday/Sunday selections are flagged as non-working days. The absence report lists every selected teacher separately and marks each occupied period that needs cover.
+Substituted and pending periods include explicit status text as well as color markers, so the information remains readable without color. The bundled SheetJS Community Edition does not write Excel cell-fill styles.
 
-Affected periods are assigned independently. The allocation page stacks a full P1–P8 timetable for the selected weekday for each absent teacher. Free, pending and allocated periods have distinct colors. Click **ALLOCATE** or **CHANGE** in a period cell to open its eligible substitutes; selecting a teacher immediately saves that slot and refreshes the other recommendations. The page retains teacher/class/period/status filters, assignment history and undo. Candidates are revalidated against current assignments when saved. By default, candidates must be free in the target period, not absent, within five occupied periods per day and no more than two consecutive occupied periods after assignment. Same-subject teachers are ranked first when that setting is enabled, but other eligible teachers remain available.
+## Browser storage and privacy
 
-## Allocation and finalized class timetables
+Imported timetable data, settings, absences, allocations, assignment history, and finalization records are saved in this browser's `localStorage`. They are specific to the browser and site origin and do not sync between computers.
 
-Different absent teachers receive separate timetable cards, and each card always keeps all eight periods in one horizontal row. On narrow screens, scroll the timetable horizontally rather than shrinking the period cells. The allocation summary shows absent teachers, affected periods, allocated periods and pending periods. Different periods can use different substitutes; changing, removing or undoing an assignment updates the date-scoped allocation state and keeps an audit history with the affected teacher, class, period, action and timestamp. Undo is rejected if the previous substitute is no longer eligible or the affected slot is no longer active.
-
-Finalized Timetables uses the actual class labels in the workbook and provides Class IX, X, XI and XII tabs with daily and weekly views. The daily view shows subject, original teacher, assigned substitute and status for the selected date. In the weekly view, substitutions apply only to the selected date's weekday; the original workbook timetable remains unchanged on other days. Invalid or no-longer-eligible saved assignments are shown as pending rather than as active coverage.
-
-Finalize a class only after its affected slots have valid substitute assignments. The administrator can explicitly confirm an override; such a class is labeled as finalized with pending allocations. Reopening retains finalization history. Changing allocations marks a finalized class for review, and the dashboard's finalized-class count is derived from the selected date's current allocation state. Timetable data, allocations, assignment history and class finalization records remain in this browser's `localStorage`.
+- **Reset [date] allocations** clears absences, allocations, history, and finalization records for the selected date. It preserves the imported timetable and settings.
+- **Clear all saved data** removes the timetable, settings, and all date-specific records after confirmation.
+- Use the Excel export as a selected-date backup.
 
 ## Known limitations
 
-- Browser `localStorage` is specific to the browser and site origin. It does not synchronize between computers; use the Excel export for a selected-date backup.
-- The workbook contains some ambiguous bare `XI` class entries and suspicious subject/zero-period rows. These are reported for administrator review and are not guessed or corrected automatically.
-- GitHub Pages deployment must be enabled in the repository by an administrator with access. This project has been checked through local static hosting, not deployed to GitHub Pages from this workspace.
-#   S m a r t - T e a c h e r - A l l o c a t i o n  
- 
+- Browser storage does not sync between browsers or devices.
+- Some workbook entries, including ambiguous bare `XI` class labels and suspicious subject/zero-period rows, are flagged for administrator review and are not corrected automatically.
+- GitHub Pages deployment must be enabled by an administrator with access to the repository.
