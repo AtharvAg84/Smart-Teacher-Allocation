@@ -39,6 +39,7 @@ body {
   background: linear-gradient(165deg, #fff 0%, #f8faff 65%, #f1f6ff 100%);
   border-right: 1px solid var(--bd);
 }
+body.sidebar-collapsed #side { display: none; }
 .brand { position: relative; margin-bottom: 16px; padding: 7px 10px 18px 18px; border-bottom: 1px solid var(--bd); }
 .brand::before { position: absolute; top: 7px; bottom: 18px; left: 0; width: 4px; content: ""; background: linear-gradient(#3979d4, #74a3ed); border-radius: 4px; }
 .brand b { display: block; color: var(--navy); font-size: 19px; }
@@ -81,7 +82,22 @@ main { flex: 1; min-width: 0; }
 }
 .sp { flex: 1; }
 .admin { color: var(--mut); }
-#menu { display: none; }
+#menu {
+  display: inline-flex;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--navy);
+  background: #fff;
+  border: 1px solid var(--bd);
+  border-radius: 9px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+}
 #view { max-width: 1400px; padding: 22px; }
 h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; color: var(--navy); font-size: 23px; }
 #view > h2::before { width: 5px; height: 25px; flex: 0 0 5px; content: ""; background: var(--view-accent, #3979d4); border-radius: 6px; }
@@ -126,6 +142,7 @@ h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; color: var
   transition: background-color .15s, box-shadow .15s, transform .15s;
 }
 .btn:hover { background: #215bb0; box-shadow: 0 3px 9px #2563eb2e; transform: translateY(-1px); }
+.btn:disabled { cursor: not-allowed; opacity: .6; transform: none; box-shadow: none; }
 .btn.alt { color: var(--navy); background: var(--lb); border-color: var(--bd); }
 .btn.red { background: var(--bad); }
 .btn.ok { background: var(--ok); }
@@ -184,12 +201,45 @@ details.slot > summary { display: flex; flex-wrap: wrap; align-items: center; ga
 details.slot[open] > summary { border-bottom: 1px solid var(--bd); }
 .body { padding: 12px 14px; }
 .teacher-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin: 14px 0; }
-.teacher-group { min-width: 0; background: var(--card); border: 1px solid var(--bd); border-radius: 12px; box-shadow: 0 3px 12px #1e3a5f08; }
-.teacher-group[open] { grid-column: 1 / -1; }
-.teacher-group > summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 15px; cursor: pointer; list-style-position: inside; }
-.teacher-group > summary small { display: block; margin-top: 2px; color: var(--mut); }
+.teacher-group { min-width: 0; padding: 13px; background: var(--card); border: 1px solid var(--bd); border-radius: 12px; box-shadow: 0 3px 12px #1e3a5f08; }
+.teacher-group-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 11px; color: var(--navy); font-size: 16px; }
+.teacher-group-heading span { color: var(--mut); font-size: 12px; font-weight: 500; }
+.teacher-group-teachers { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.report-warning h3 { margin: 0 0 6px; color: var(--bad); }
+.report-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.report-preview-wrap { margin-bottom: 14px; overflow-x: auto; border: 1px solid var(--bd); border-radius: 12px; background: #edf1f7; }
+.report-sheet {
+  width: 820px;
+  min-height: 1080px;
+  margin: 12px auto;
+  padding: 42px 34px 28px;
+  color: #111;
+  background: #fff;
+  box-shadow: 0 4px 18px #1e3a5f22;
+  font-family: Arial, "Times New Roman", serif;
+}
+.report-school, .report-title { text-align: center; text-transform: uppercase; font-weight: 800; }
+.report-school { font-size: 19px; }
+.report-title { margin: 2px 0 12px; font-size: 16px; text-decoration: underline; }
+.report-meta { display: flex; justify-content: space-between; min-height: 28px; align-items: flex-start; padding: 0 2px; font-size: 11px; }
+.report-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 8px; }
+.report-table th, .report-table td { height: 28px; padding: 2px; text-align: center; vertical-align: middle; border: 1px solid #111; }
+.report-table thead th { height: 25px; background: #fff; font-size: 8px; }
+.report-table th small { font-size: 7px; }
+.report-table th.report-sno, .report-table td.report-sno { width: 38px; }
+.report-table th.report-duty-name, .report-table td.report-duty-name { width: 112px; text-align: left; }
+.report-half { width: 33px; }
+.report-class { font-size: 7px; font-weight: 700; }
+.report-teacher { font-size: 7px; }
+.report-duty-name { font-size: 9px; font-weight: 700; }
+.report-table .report-bottom-label { width: 150px; text-align: left; font-size: 8px; font-weight: 800; }
+.report-canteen { height: 55px; }
+.report-note { margin-top: 10px; font-size: 8px; line-height: 1.15; font-weight: 700; }
+.report-footer { display: flex; align-items: flex-end; gap: 12px; margin-top: 18px; font-size: 11px; }
+.report-footer span { flex: 1; height: 13px; border-bottom: 1px solid #111; }
+.whatsapp-card h3 { margin: 0 0 10px; color: var(--navy); }
+.whatsapp-card textarea { width: 100%; min-height: 150px; margin-bottom: 10px; resize: vertical; font-family: inherit; }
 .teacher-counts { display: flex; flex-wrap: wrap; gap: 10px; color: var(--mut); font-size: 12px; }
-.teacher-group-body { padding: 0 15px 15px; }
 .allocation-table { min-width: 650px; }
 .allocation-overview { max-height: 300px; overflow-y: auto; }
 .allocation-overview table { min-width: 980px; }
@@ -321,7 +371,6 @@ dialog::backdrop { background: #10274666; }
 @media (max-width: 800px) {
   #side { position: fixed; z-index: 10; left: -260px; transition: left .2s; box-shadow: 8px 0 20px #10274614; }
   #side.open { left: 0; }
-  #menu { display: block; }
   #view { padding: 14px; }
 }
 @media (max-width: 520px) {
@@ -334,6 +383,5 @@ dialog::backdrop { background: #10274666; }
   .allocation-filters select { flex: 1 1 140px; min-width: 0; }
   .allocation-teacher-card { padding: 11px; }
   .teacher-groups { grid-template-columns: 1fr; }
-  .teacher-group[open] { grid-column: auto; }
-  .teacher-group > summary { align-items: flex-start; }
+  .teacher-group-teachers { grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); }
 }

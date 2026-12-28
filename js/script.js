@@ -1,9 +1,9 @@
 /* DPS Ranipur – UI, state & persistence. Rules live in engine.js */
-const E = window.Engine, KEY = 'dpsr_v1', $ = s => document.querySelector(s);
+const E = window.Engine, KEY = 'dpsr_v1', SIDEBAR_KEY = 'dpsr_sidebar_collapsed', $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 const defState = () => ({ v: 1, data: null, cfg: { maxDaily: 5, maxConsec: 2, pref: true }, date: today(), days: {} });
-const UI = { view: 'dash', q: '', sf: '', rep: false, fa: '', fc: '', fp: '', fs: '', allocOpen: '', tab: 'IX', timetableView: 'weekly', pending: null };
+const UI = { view: 'dash', q: '', sf: '', fa: '', fc: '', fp: '', fs: '', allocOpen: '', tab: 'IX', timetableView: 'weekly', pending: null, reportPending: [] };
 let savedStateWarning = '', defaultLoadError = '';
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const validCell = cell => cell === null || (isObject(cell) && typeof cell.raw === 'string' && Array.isArray(cell.cls) && cell.cls.every(c => typeof c === 'string'));
@@ -62,6 +62,19 @@ function save() {
   catch (e) { toast('Could not save to browser storage.', 'e'); return false; }
 }
 function toast(m, t = '') { const d = document.createElement('div'); d.className = t; d.textContent = m; $('#toast').append(d); setTimeout(() => d.remove(), 3500); }
+function loadSidebarPreference() {
+  try { return localStorage.getItem(SIDEBAR_KEY) === 'true'; }
+  catch (error) { setTimeout(() => toast(`Could not read sidebar preference: ${error.message}`, 'e'), 0); return false; }
+}
+let sidebarCollapsed = loadSidebarPreference(), mobileSidebarOpen = false;
+function applySidebar() {
+  const mobile = window.matchMedia('(max-width: 800px)').matches, side = $('#side'), menu = $('#menu');
+  document.body.classList.toggle('sidebar-collapsed', !mobile && sidebarCollapsed);
+  side.classList.toggle('open', mobile && mobileSidebarOpen);
+  const expanded = mobile ? mobileSidebarOpen : !sidebarCollapsed;
+  menu.setAttribute('aria-expanded', String(expanded));
+  menu.setAttribute('aria-label', expanded ? 'Close navigation' : 'Open navigation');
+}
 
 const dayForDate = date => {
   const [y, m, d] = date.split('-').map(Number), w = new Date(y, m - 1, d).getDay();
@@ -169,8 +182,23 @@ function undo() {
   render(); toast('Last change undone.');
 }
 const A = {
-  nav: ds => { UI.view = ds.v; $('#side').classList.remove('open'); render(); },
-  menu: () => $('#side').classList.toggle('open'),
+  nav: ds => {
+    if (ds.v === 'report') {
+      const pending = reportPendingSlots();
+      UI.reportPending = pending;
+      if (pending.length) { UI.view = 'report'; mobileSidebarOpen = false; render(); return; }
+    }
+    UI.view = ds.v; mobileSidebarOpen = false; render();
+  },
+  menu: () => {
+    if (window.matchMedia('(max-width: 800px)').matches) mobileSidebarOpen = !mobileSidebarOpen;
+    else {
+      sidebarCollapsed = !sidebarCollapsed;
+      try { localStorage.setItem(SIDEBAR_KEY, String(sidebarCollapsed)); }
+      catch (error) { toast(`Could not save sidebar preference: ${error.message}`, 'e'); }
+    }
+    applySidebar();
+  },
   pick: () => $('#fi').click(),
   tog: (ds, el) => {
     const a = D().absent, i = a.indexOf(ds.k);
@@ -189,7 +217,7 @@ const A = {
       a.splice(i, 1); ownAssignments.forEach(k => setAssign(k, null, 'remove'));
       markSlotFinalizations(ownSlots, 'absence removed', ownAssignments);
     }
-    save(); UI.rep = false; render();
+    save(); render();
   },
   all: () => {
     const newlyAbsent = filtered().filter(t => !D().absent.includes(t.id)).map(t => t.id);
@@ -198,18 +226,25 @@ const A = {
     newlyAbsent.forEach(id => D().absent.push(id));
     affected.forEach(k => setAssign(k, null, 'remove'));
     markSlotFinalizations(slotList().filter(s => newlyAbsent.includes(s.absentTeacher)), 'absence marked', affected);
-    save(); UI.rep = false; render();
+    save(); render();
   },
   clear: () => {
     if (!D().absent.length || confirm('Clear all absences and assignments for this date?')) {
       const d = D(), affectedSlots = slotList(), assignedKeys = Object.keys(d.assign);
       assignedKeys.forEach(k => setAssign(k, null, 'remove'));
       markSlotFinalizations(affectedSlots, 'absences cleared', assignedKeys);
-      d.absent = []; d.st = {}; save(); UI.rep = false; render();
+      d.absent = []; d.st = {}; save(); render();
     }
   },
-  report: () => { if (!D().absent.length) return toast('Select at least one absent teacher.', 'e'); UI.rep = true; render(); },
-  goalloc: () => { UI.view = 'alloc'; render(); },
+  proceed: () => {
+    if (!D().absent.length) return toast('Select at least one absent teacher.', 'e');
+    UI.view = 'alloc'; UI.allocOpen = ''; mobileSidebarOpen = false; render();
+  },
+  reportAlloc: () => { UI.view = 'alloc'; mobileSidebarOpen = false; render(); },
+  reportPdf: downloadReportPdf,
+  reportImage: downloadReportImage,
+  reportExcel: downloadReportExcel,
+  copyWhatsapp: copyWhatsappMessage,
   assign: ds => {
     const current = ctx(), t = E.byId(current, ds.s);
     if (!t) return toast('The selected substitute is not in the imported timetable.', 'e');
@@ -288,6 +323,7 @@ document.addEventListener('click', e => {
   if (el && A[el.dataset.a] && el.tagName !== 'INPUT') A[el.dataset.a](el.dataset, el);
 });
 document.addEventListener('change', e => { const el = e.target; if (el.tagName === 'INPUT' && el.dataset.a === 'tog') A.tog(el.dataset, el); });
+window.addEventListener('resize', applySidebar);
 /* ---- import ---- */
 function showImportError(message) {
   $('#dlg').innerHTML = `<h3>Import failed</h3><div class="warn">${esc(message)}</div><p>The current timetable has not been changed.</p><button class="btn alt" data-a="closeDlg">Close</button>`;
@@ -341,13 +377,60 @@ $('#date').addEventListener('change', e => {
   const previous = S.date;
   S.date = e.target.value;
   if (!save()) S.date = previous;
-  UI.rep = false; UI.allocOpen = ''; render();
+  UI.allocOpen = ''; render();
 });
 
 /* ---- views ---- */
-const NAV = [['dash', 'Dashboard'], ['abs', 'Teacher Absence Management'], ['alloc', 'Substitute Allocation'], ['fin', 'Finalized Timetables'], ['set', 'Settings']];
-const filtered = () => S.data.teachers.filter(t => (!UI.q || t.id.toLowerCase().includes(UI.q.toLowerCase())) && (!UI.sf || t.subject === UI.sf));
+const NAV = [['dash', 'Dashboard'], ['abs', 'Teacher Absence Management'], ['alloc', 'Substitute Allocation'], ['report', 'Finalized Report'], ['fin', 'Finalized Timetables'], ['set', 'Settings']];
+const filtered = () => S.data.teachers.filter(t =>
+  (!UI.q || t.id.toLowerCase().includes(UI.q.toLowerCase()) || t.subject.toLowerCase().includes(UI.q.toLowerCase())) &&
+  (!UI.sf || t.subject === UI.sf));
 const slotSt = s => s.allocationStatus;
+const reportPendingSlots = () => slotList().filter(s => !['Assigned', 'Changed'].includes(s.allocationStatus));
+function classTeacherNames(slot) {
+  if (!slot.classes || !slot.classes.length) return '';
+  const names = [];
+  slot.classes.forEach(cls => {
+    S.data.teachers.forEach(t => {
+      if (t.classTeacherOf) {
+        const ctClasses = E.parseClasses(t.classTeacherOf).cls;
+        if (ctClasses.includes(cls) && !names.includes(t.id)) names.push(t.id);
+      }
+    });
+  });
+  return names.join(' / ');
+}
+function reportDutyRows() {
+  const assigned = slotList().filter(s => ['Assigned', 'Changed'].includes(s.allocationStatus) && s.substitute);
+  const byTeacher = new Map();
+  assigned.forEach(slot => {
+    if (!byTeacher.has(slot.substitute)) byTeacher.set(slot.substitute, []);
+    byTeacher.get(slot.substitute).push(slot);
+  });
+  return [...byTeacher.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([name, slots]) => ({ name, slots }));
+}
+function periodSheetLabel(period) {
+  return { 1: 'I', 2: 'II', 3: 'III', 4: 'IV', 5: 'V', 6: 'VI', 7: 'VII', 8: 'VIII' }[period] || '';
+}
+function formatReportDate() {
+  const [y, m, d] = S.date.split('-');
+  return `${d}-${m}-${y}`;
+}
+function whatsappReportMessage(rows) {
+  const lines = [
+    'DELHI PUBLIC SCHOOL RANIPUR',
+    'ARRANGEMENT SHEET',
+    `DAY: ${(dayName() || '').toUpperCase()}`,
+    `DATE: ${formatReportDate()}`
+  ];
+  lines.push('', 'TEACHER ON E-BOT / DUTY');
+  rows.forEach(row => {
+    const periods = row.slots.map(slot => `P${slot.period}: ${slot.cell.raw}${classTeacherNames(slot) ? ' (CT: ' + classTeacherNames(slot) + ')' : ''}`).join(', ');
+    lines.push(`- ${row.name}: ${periods}`);
+  });
+  if (!rows.length) lines.push('- No substitute duties allocated.');
+  return lines.join('\n');
+}
 function render() {
   $('#date').value = S.date;
   const dn = dayName();
@@ -355,10 +438,11 @@ function render() {
   $('#nav').innerHTML = NAV.map(([v, l]) => `<button class="${UI.view === v ? 'on' : ''}" data-a="nav" data-v="${v}">${l}</button>`).join('');
   const v = $('#view');
   v.dataset.view = UI.view;
+  applySidebar();
   const savedNotice = savedStateWarning ? `<div class="warn">${esc(savedStateWarning)}</div>` : '';
   if (!S.data) { v.innerHTML = `${savedNotice}<div class="card"><h2>No timetable loaded</h2>${defaultLoadError ? `<p class="warn">${esc(defaultLoadError)}</p>` : ''}<p>Import the school timetable Excel file (Table 1 layout) to begin.</p><button class="btn" data-a="pick">Import timetable</button></div>`; return; }
   const wk = dn ? '' : '<div class="warn">The selected date is a weekend. No timetable is loaded for it; choose Monday–Friday.</div>';
-  v.innerHTML = savedNotice + wk + ({ dash: vDash, abs: vAbs, alloc: vAlloc, fin: vFin, set: vSet }[UI.view])();
+  v.innerHTML = savedNotice + wk + ({ dash: vDash, abs: vAbs, alloc: vAlloc, report: vReport, fin: vFin, set: vSet }[UI.view])();
 }
 
 function vDash() {
@@ -383,21 +467,97 @@ function vDash() {
 }
 
 function vAbs() {
-  const subjects = [...new Set(S.data.teachers.map(t => t.subject))];
+  const subjects = E.subjectList(S.data.teachers);
   const list = filtered();
-  let h = `<h2>Mark Teachers Absent</h2><div class="card"><div class="row"><input id="q" placeholder="Search initials" value="${esc(UI.q)}">
+  const groups = new Map();
+  list.forEach(t => {
+    if (!groups.has(t.subject)) groups.set(t.subject, []);
+    groups.get(t.subject).push(t);
+  });
+  const teacherChip = t => `<label class="chip ${D().absent.includes(t.id) ? 'on' : ''}"><input type="checkbox" data-a="tog" data-k="${esc(t.id)}" ${D().absent.includes(t.id) ? 'checked' : ''}><span><b>${esc(t.id)}</b>${t.classTeacherOf ? ` <small>CT ${esc(t.classTeacherOf)}</small>` : ''}</span></label>`;
+  const groupedTeachers = [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([subject, teachers]) => {
+    const sortedTeachers = teachers.slice().sort((a, b) => a.id.localeCompare(b.id));
+    return `<section class="teacher-group"><h3 class="teacher-group-heading">${esc(subject)}<span>${sortedTeachers.length} teacher${sortedTeachers.length === 1 ? '' : 's'}</span></h3>
+      <div class="teacher-group-teachers chips">${sortedTeachers.map(teacherChip).join('')}</div></section>`;
+  }).join('');
+  let h = `<h2>Mark Teachers Absent</h2><div class="card"><div class="row"><input id="q" placeholder="Search teachers or subjects" value="${esc(UI.q)}">
   <select id="sf"><option value="">All subjects</option>${subjects.map(s => `<option ${s === UI.sf ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
   <button class="btn alt" data-a="all">Select all (shown)</button><button class="btn alt" data-a="clear">Clear all</button><b>${D().absent.length} absent</b></div>
-  <div class="chips">${list.map(t => `<label class="chip ${D().absent.includes(t.id) ? 'on' : ''}"><input type="checkbox" data-a="tog" data-k="${esc(t.id)}" ${D().absent.includes(t.id) ? 'checked' : ''}><span><b>${esc(t.id)}</b> <small>${esc(t.subject)}${t.classTeacherOf ? ' · CT ' + esc(t.classTeacherOf) : ''}</small></span></label>`).join('')}</div>
-  <p><button class="btn" data-a="report">GENERATE ABSENCE REPORT</button></p></div>`;
-  if (UI.rep && dayName()) {
-    h += D().absent.map(id => {
-      const t = E.byId(ctx(), id);
-      return `<div class="card"><b>Absent Teacher: ${esc(id)}</b> · ${esc(t.subject)} · ${dayName()}<div class="tw"><table><tr><th>Period</th><th>Class</th><th>Status</th></tr>${E.P.map(p => { const c = t.tt[dayName()][p]; return `<tr><td>${p}</td><td>${c ? esc(c.raw) : 'Free'}</td><td>${c ? '<span class="badge pen">Substitute required</span>' : '<small class="m">No substitute required</small>'}</td></tr>`; }).join('')}</table></div></div>`;
-    }).join('') + `<button class="btn" data-a="goalloc">Continue to Substitute Allocation →</button>`;
-  }
+  <div class="teacher-groups">${groupedTeachers || '<p class="empty-allocation">No teachers match this search or subject.</p>'}</div>
+  <p><button class="btn" data-a="proceed" ${D().absent.length ? '' : 'disabled'}>PROCEED TO SUBSTITUTION</button></p></div>`;
   return h;
 }
+
+function vReport() {
+  const pending = reportPendingSlots();
+  if (pending.length) {
+    return `<h2>FINALIZED REPORT</h2>
+      <p>Selected date: <b>${esc(S.date)}</b> · <b>${esc(dayName() || 'Non-working day')}</b></p>
+      <div class="card report-warning">
+        <h3>Some substitute allocations are still pending.</h3>
+        <p>Please complete the following allocations before generating the Finalized Report.</p>
+        <div class="tw"><table><thead><tr><th>Absent Teacher</th><th>Subject</th><th>Class</th><th>Period</th></tr></thead>
+          <tbody>${pending.map(s => `<tr><td>${esc(s.absentTeacher)}</td><td>${esc(s.subject)}</td><td>${esc(s.cell.raw)}</td><td>P${s.period}</td></tr>`).join('')}</tbody>
+        </table></div>
+        <button class="btn" data-a="reportAlloc">GO TO SUBSTITUTION ALLOCATION</button>
+      </div>`;
+  }
+
+  const rows = reportDutyRows();
+  const periodHeaders = ['I NR.', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'II HR'];
+  const rowCount = Math.max(12, rows.length);
+  const dutyRows = Array.from({ length: rowCount }, (_, i) => {
+    const row = rows[i];
+    const cells = periodHeaders.map((label, groupIndex) => {
+      if (groupIndex === 0 || groupIndex === 9) return '<td class="report-half"></td><td class="report-half"></td>';
+      const period = groupIndex;
+      const slot = row ? row.slots.find(s => s.period === period) : null;
+      return `<td class="report-half report-class">${slot ? esc(slot.cell.raw) : ''}</td><td class="report-half report-teacher">${slot ? esc(classTeacherNames(slot)) : ''}</td>`;
+    }).join('');
+    return `<tr><td class="report-sno">${i < rows.length ? i + 1 : ''}</td><td class="report-duty-name">${row ? esc(row.name) : ''}</td>${cells}</tr>`;
+  }).join('');
+  const bottomRows = [
+    'CANTEEN DUTY',
+    'CCTV DUTY',
+    'MASTER ON DUTY',
+    'CLASSES:',
+    'MASTER ON DUTY',
+    'CLASSES:',
+    'TEACHER ON MOD DUTY',
+    'ROUND DUTY NO & IDDT'
+  ].map((label, i) => `<tr class="${i === 0 ? 'report-canteen' : ''}"><td colspan="2" class="report-bottom-label">${label}</td>${'<td colspan="2"></td>'.repeat(10)}</tr>`).join('');
+  const whatsapp = whatsappReportMessage(rows);
+
+  return `<h2>FINALIZED REPORT</h2>
+    <p>Selected date: <b>${esc(S.date)}</b> · <b>${esc(dayName() || 'Non-working day')}</b></p>
+    <div class="report-actions card">
+      <button class="btn" data-a="reportPdf">Download PDF</button>
+      <button class="btn alt" data-a="reportImage">Download Image</button>
+      <button class="btn alt" data-a="reportExcel">Download Excel</button>
+    </div>
+    <div class="report-preview-wrap">
+      <div id="reportSheet" class="report-sheet">
+        <div class="report-school">DELHI PUBLIC SCHOOL RANIPUR</div>
+        <div class="report-title">ARRANGEMENT SHEET</div>
+        <div class="report-meta"><span>DAY: <b>${esc((dayName() || '').toUpperCase())}</b></span><span>DATE: <b>${esc(formatReportDate())}</b></span></div>
+        <table class="report-table" aria-label="Finalized arrangement sheet">
+          <thead>
+            <tr><th rowspan="2" class="report-sno">S.NO.</th><th rowspan="2" class="report-duty-name">TEACHER ON<br>E-BOT / DUTY</th>${periodHeaders.map(h => `<th colspan="2">${esc(h)}<br><small>PERIOD</small></th>`).join('')}</tr>
+            <tr>${periodHeaders.map(() => '<th>CLASS</th><th>TEACHER</th>').join('')}</tr>
+          </thead>
+          <tbody>${dutyRows}${bottomRows}</tbody>
+        </table>
+        <div class="report-note">NOTE: IT IS A MUST FOR STUDENTS TO SHOW THEIR DUTY PASS TO MASTER ON DUTY WHILE GOING OUT FOR WATER ETC.<br>DURING TEACHING PERIOD NO STUDENT IS ALLOWED TO COME OUT OF THE CLASS WITHOUT PRIOR PERMISSION OF THE<br>SUBJECT TEACHER IN ANY REGULAR PERIOD OR ARRANGEMENT PERIOD.</div>
+        <div class="report-footer"><b>I/C TIME TABLE</b><span></span></div>
+      </div>
+    </div>
+    <div class="card whatsapp-card">
+      <h3>WHATSAPP MESSAGE</h3>
+      <textarea id="whatsappMessage" readonly>${esc(whatsapp)}</textarea>
+      <button class="btn ok" data-a="copyWhatsapp">COPY WHATSAPP MESSAGE</button>
+    </div>`;
+}
+
 document.addEventListener('input', e => { if (e.target.id === 'q') { UI.q = e.target.value; const p = e.target.selectionStart; render(); const q = $('#q'); q.focus(); q.setSelectionRange(p, p); } });
 document.addEventListener('change', e => { if (e.target.id === 'sf') { UI.sf = e.target.value; render(); } else if (e.target.dataset.f) { UI[e.target.dataset.f] = e.target.value; render(); } else if (e.target.dataset.cfg) cfgChange(e.target); });
 
@@ -637,6 +797,201 @@ function exportXlsx() {
     toast('Excel exported.', 'g');
   } catch (error) {
     toast(`Excel export failed: ${error.message}`, 'e');
+  }
+}
+
+async function renderReportCanvas() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1640; canvas.height = 2160;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#111111'; ctx.textAlign = 'center';
+
+  const scale = 2;
+  ctx.font = `bold ${18 * scale}px Arial`;
+  ctx.fillText('DELHI PUBLIC SCHOOL RANIPUR', 820, 42 * scale);
+  ctx.font = `bold ${15 * scale}px Arial`;
+  ctx.fillText('ARRANGEMENT SHEET', 820, 62 * scale);
+  ctx.font = `bold ${11 * scale}px Arial`;
+  ctx.textAlign = 'left';
+  ctx.fillText(`DAY: ${(dayName() || '').toUpperCase()}`, 70, 88 * scale);
+  ctx.textAlign = 'right';
+  ctx.fillText(`DATE: ${formatReportDate()}`, 1570, 88 * scale);
+
+  const left = 60, top = 105 * scale;
+  const tableWidth = 1520;
+  const snoWidth = 76, dutyWidth = 224;
+  const periodWidth = (tableWidth - snoWidth - dutyWidth) / 10;
+  const halfWidth = periodWidth / 2;
+  const headerHeight = 50 * scale, dutyHeight = 32 * scale;
+  const periodHeaders = ['I NR.', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'II HR'];
+  const rows = reportDutyRows(), rowCount = Math.max(12, rows.length);
+
+  ctx.textAlign = 'center'; ctx.strokeStyle = '#111111'; ctx.lineWidth = scale;
+  ctx.font = `bold ${8 * scale}px Arial`;
+  ctx.beginPath();
+  ctx.rect(left, top, tableWidth, 0);
+  ctx.stroke();
+
+  let x = left;
+  ctx.strokeRect(x, top, snoWidth, headerHeight); ctx.fillText('S.NO.', x + snoWidth / 2, top + 30 * scale);
+  x += snoWidth;
+  ctx.strokeRect(x, top, dutyWidth, headerHeight); ctx.fillText('TEACHER ON', x + dutyWidth / 2, top + 22 * scale); ctx.fillText('E-BOT / DUTY', x + dutyWidth / 2, top + 40 * scale);
+  x += dutyWidth;
+  periodHeaders.forEach(label => {
+    ctx.strokeRect(x, top, periodWidth, headerHeight);
+    ctx.fillText(label, x + periodWidth / 2, top + 22 * scale);
+    ctx.font = `bold ${7 * scale}px Arial`; ctx.fillText('PERIOD', x + periodWidth / 2, top + 38 * scale); ctx.font = `bold ${8 * scale}px Arial`;
+    x += periodWidth;
+  });
+
+  x = left;
+  const subTop = top + headerHeight;
+  ctx.font = `bold ${7 * scale}px Arial`;
+  ctx.strokeRect(x, subTop, snoWidth, 32 * scale); x += snoWidth;
+  ctx.strokeRect(x, subTop, dutyWidth, 32 * scale); x += dutyWidth;
+  periodHeaders.forEach(() => {
+    ctx.strokeRect(x, subTop, halfWidth, 32 * scale); ctx.fillText('CLASS', x + halfWidth / 2, subTop + 21 * scale); x += halfWidth;
+    ctx.strokeRect(x, subTop, halfWidth, 32 * scale); ctx.fillText('TEACHER', x + halfWidth / 2, subTop + 21 * scale); x += halfWidth;
+  });
+
+  ctx.font = `bold ${8 * scale}px Arial`;
+  for (let i = 0; i < rowCount; i++) {
+    const y = subTop + 32 * scale + i * dutyHeight;
+    x = left;
+    ctx.textAlign = 'center';
+    ctx.strokeRect(x, y, snoWidth, dutyHeight);
+    ctx.fillText(rows[i] ? String(i + 1) : '', x + snoWidth / 2, y + 21 * scale); x += snoWidth;
+    ctx.textAlign = 'left';
+    ctx.strokeRect(x, y, dutyWidth, dutyHeight);
+    if (rows[i]) ctx.fillText(rows[i].name, x + 8 * scale, y + 21 * scale);
+    x += dutyWidth;
+    ctx.textAlign = 'center';
+    periodHeaders.forEach((label, groupIndex) => {
+      ctx.strokeRect(x, y, halfWidth, dutyHeight); x += halfWidth;
+      ctx.strokeRect(x, y, halfWidth, dutyHeight);
+      if (rows[i] && groupIndex > 0 && groupIndex < 9) {
+        const slot = rows[i].slots.find(s => s.period === groupIndex);
+        if (slot) {
+          ctx.font = `bold ${7 * scale}px Arial`;
+          ctx.fillText(slot.cell.raw, x - halfWidth + halfWidth / 2, y + 20 * scale);
+          ctx.fillText(classTeacherNames(slot), x + halfWidth / 2, y + 20 * scale);
+          ctx.font = `bold ${8 * scale}px Arial`;
+        }
+      }
+      x += halfWidth;
+    });
+  }
+
+  const bottomLabels = ['CANTEEN DUTY', 'CCTV DUTY', 'MASTER ON DUTY', 'CLASSES:', 'MASTER ON DUTY', 'CLASSES:', 'TEACHER ON MOD DUTY', 'ROUND DUTY NO & IDDT'];
+  const bottomStart = subTop + 32 * scale + rowCount * dutyHeight;
+  ctx.font = `bold ${7 * scale}px Arial`;
+  bottomLabels.forEach((label, i) => {
+    const y = bottomStart + i * 26 * scale;
+    x = left;
+    ctx.strokeRect(x, y, snoWidth + dutyWidth, 26 * scale);
+    ctx.textAlign = 'left';
+    ctx.fillText(label, x + 8 * scale, y + 18 * scale);
+    x += snoWidth + dutyWidth;
+    ctx.textAlign = 'center';
+    for (let p = 0; p < 10; p++) { ctx.strokeRect(x, y, periodWidth, 26 * scale); x += periodWidth; }
+  });
+
+  const noteY = bottomStart + 8 * 26 * scale + 18 * scale;
+  ctx.textAlign = 'left'; ctx.font = `bold ${7 * scale}px Arial`;
+  ctx.fillText('NOTE: IT IS A MUST FOR STUDENTS TO SHOW THEIR DUTY PASS TO MASTER ON DUTY WHILE GOING OUT FOR WATER ETC.', 60, noteY);
+  ctx.fillText('DURING TEACHING PERIOD NO STUDENT IS ALLOWED TO COME OUT OF THE CLASS WITHOUT PRIOR PERMISSION OF THE', 60, noteY + 12 * scale);
+  ctx.fillText('SUBJECT TEACHER IN ANY REGULAR PERIOD OR ARRANGEMENT PERIOD.', 60, noteY + 24 * scale);
+  ctx.font = `bold ${9 * scale}px Arial`;
+  ctx.fillText('I/C TIME TABLE', 60, noteY + 52 * scale);
+  ctx.beginPath(); ctx.moveTo(280, noteY + 48 * scale); ctx.lineTo(1570, noteY + 48 * scale); ctx.stroke();
+
+  return canvas;
+}
+
+async function downloadReportPdf() {
+  try {
+    if (typeof window.jspdf === 'undefined') throw new Error('The PDF library did not load. Check your internet connection.');
+    const canvas = await renderReportCanvas();
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+    const pageWidth = pdf.internal.pageSize.getWidth(), pageHeight = pdf.internal.pageSize.getHeight();
+    const margin = 7;
+    const ratio = Math.min((pageWidth - margin * 2) / canvas.width, (pageHeight - margin * 2) / canvas.height);
+    const width = canvas.width * ratio, height = canvas.height * ratio;
+    pdf.addImage(canvas.toDataURL('image/png', 1), 'PNG', (pageWidth - width) / 2, (pageHeight - height) / 2, width, height);
+    pdf.save(`DPS_Ranipur_Finalized_Report_${S.date}.pdf`);
+    toast('PDF downloaded.', 'g');
+  } catch (error) { toast(`PDF download failed: ${error.message}`, 'e'); }
+}
+
+async function downloadReportImage() {
+  try {
+    const canvas = await renderReportCanvas();
+    const url = canvas.toDataURL('image/png', 1), link = document.createElement('a');
+    link.href = url; link.download = `DPS_Ranipur_Finalized_Report_${S.date}.png`;
+    document.body.append(link); link.click(); link.remove();
+    toast('Image downloaded.', 'g');
+  } catch (error) { toast(`Image download failed: ${error.message}`, 'e'); }
+}
+
+function downloadReportExcel() {
+  try {
+    if (typeof XLSX === 'undefined') throw new Error('Excel export is unavailable.');
+    const rows = reportDutyRows();
+    const periodHeaders = ['I NR.', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'II HR'];
+    const header = ['S.NO.', 'TEACHER ON E-BOT / DUTY'];
+    periodHeaders.forEach(label => header.push(label + ' PERIOD - CLASS', label + ' PERIOD - TEACHER'));
+    const aoa = [
+      ['DELHI PUBLIC SCHOOL RANIPUR'],
+      ['ARRANGEMENT SHEET'],
+      [`DAY: ${(dayName() || '').toUpperCase()}`, `DATE: ${formatReportDate()}`],
+      [],
+      header
+    ];
+    const rowCount = Math.max(12, rows.length);
+    for (let i = 0; i < rowCount; i++) {
+      const row = rows[i], data = [i < rows.length ? i + 1 : '', row ? row.name : ''];
+      periodHeaders.forEach((label, groupIndex) => {
+        if (groupIndex === 0 || groupIndex === 9) { data.push('', ''); return; }
+        const slot = row ? row.slots.find(s => s.period === groupIndex) : null;
+        data.push(slot ? slot.cell.raw : '', slot ? classTeacherNames(slot) : '');
+      });
+      aoa.push(data);
+    }
+    ['CANTEEN DUTY', 'CCTV DUTY', 'MASTER ON DUTY', 'CLASSES:', 'MASTER ON DUTY', 'CLASSES:', 'TEACHER ON MOD DUTY', 'ROUND DUTY NO & IDDT']
+      .forEach(label => aoa.push([label]));
+    aoa.push([]);
+    aoa.push(['NOTE: IT IS A MUST FOR STUDENTS TO SHOW THEIR DUTY PASS TO MASTER ON DUTY WHILE GOING OUT FOR WATER ETC.']);
+    aoa.push(['DURING TEACHING PERIOD NO STUDENT IS ALLOWED TO COME OUT OF THE CLASS WITHOUT PRIOR PERMISSION OF THE SUBJECT TEACHER IN ANY REGULAR PERIOD OR ARRANGEMENT PERIOD.']);
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [{ wch: 8 }, { wch: 24 }, ...periodHeaders.flatMap(() => [{ wch: 12 }, { wch: 16 }])];
+    ws['!merges'] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 21 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: 21 } },
+      { s: { r: 2, c: 0 }, e: { r: 2, c: 21 } }
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Finalized Report');
+    XLSX.writeFile(wb, `DPS_Ranipur_Finalized_Report_${S.date}.xlsx`);
+    toast('Excel downloaded.', 'g');
+  } catch (error) { toast(`Excel download failed: ${error.message}`, 'e'); }
+}
+
+async function copyWhatsappMessage() {
+  const textarea = document.querySelector('#whatsappMessage');
+  if (!textarea) return;
+  try {
+    if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(textarea.value);
+    else {
+      textarea.select();
+      if (!document.execCommand('copy')) throw new Error('Clipboard access was rejected');
+      textarea.setSelectionRange(0, 0);
+    }
+    toast('WhatsApp message copied.', 'g');
+  } catch (error) {
+    textarea.select();
+    toast('Message selected. Press Ctrl+C to copy.', 'e');
   }
 }
 

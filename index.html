@@ -13,7 +13,7 @@
 </aside>
 <main>
   <header id="top">
-    <button id="menu" data-a="menu" aria-label="Menu">☰</button>
+    <button id="menu" data-a="menu" aria-label="Open navigation" aria-controls="side" aria-expanded="true">☰</button>
     <div class="dt"><label>Working date <input type="date" id="date"></label><span id="wd" class="badge"></span></div>
     <div class="sp"></div>
     <button class="btn" data-a="pick">⬆ Import timetable</button>
@@ -26,6 +26,7 @@
 <div id="ld" role="status" aria-live="polite" hidden><div class="spin" aria-hidden="true"></div><p>Processing Excel…</p></div>
 <div id="toast" aria-live="polite"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/script.js"></script>
 </body>

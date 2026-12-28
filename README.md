@@ -21,6 +21,7 @@ A light-themed, browser-based timetable and substitute management app for DPS Ra
 - **Excel timetable import:** load the bundled workbook or preview and validate a replacement workbook before importing it.
 - **Teacher absence management:** select absent teachers and review their occupied periods.
 - **Substitute allocation:** view each absent teacher's P1–P8 timetable, see eligible substitutes for a specific period, and assign, change, remove, or undo allocations.
+- **Finalized Report:** review a printable arrangement sheet after every occupied absence period is allocated, with PDF, PNG, Excel, and WhatsApp exports.
 - **Allocation safeguards:** candidates are checked against availability, absence status, daily teaching limits, consecutive-period limits, and current assignments.
 - **Finalized class timetables:** review daily or weekly schedules for Classes IX–XII and manage class finalization.
 - **Excel export:** download class timetables and a selected-date substitution summary.
@@ -66,10 +67,13 @@ The app uses relative paths and is structured for static hosting. SheetJS is loa
 ## Using the application
 
 1. **Choose a working date.** Timetable days are Monday through Friday.
-2. **Mark absences.** Search or filter teachers, then select those who are absent.
-3. **Allocate substitutes.** Open a period's recommendations and select an eligible teacher. Recommendations refresh after allocations.
-4. **Review class timetables.** Inspect daily or weekly views and finalize classes when ready.
-5. **Export when needed.** Download finalized timetables and the selected-date substitution summary.
+2. **Mark absences.** Search or filter teachers grouped by subject, then select one or more absent teachers.
+3. **Proceed to substitution.** Select **PROCEED TO SUBSTITUTION** to open the selected date's affected periods and allocate eligible substitutes.
+4. **Review the Finalized Report.** Once every occupied period is allocated, open **FINALIZED REPORT** to review the arrangement sheet and copy or download the shareable output.
+5. **Review class timetables.** Inspect daily or weekly views and finalize classes when ready.
+6. **Export when needed.** Download finalized timetables and the selected-date substitution summary.
+
+The navigation sidebar can be collapsed with the menu button and reopened from the top bar. Its desktop collapsed preference is saved in this browser.
 
 The allocation settings default to a maximum of **5 occupied periods per day** and **2 consecutive occupied periods**. Same-subject preference affects recommendation ranking but does not exclude other eligible teachers.
 
